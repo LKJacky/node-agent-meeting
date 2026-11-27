@@ -43,6 +43,11 @@ export interface MessagePage {
   readonly latest: number;
 }
 
+export interface MemberView extends EndpointView {
+  /** The agent on the meeting node's own bus, rather than a configured remote bus. */
+  readonly local: boolean;
+}
+
 interface RemoteStatus {
   readonly remote: RemoteSession;
   connected: boolean;
@@ -179,6 +184,26 @@ export class MeetingRoom {
     return this.#state.endpoints.map((endpoint) =>
       endpointView(endpoint, this.#remotes.get(endpoint.id)),
     );
+  }
+
+  /** Everyone in the room: the agent beside this node and each configured remote endpoint. */
+  listMembers(localAgent = 'agent'): MemberView[] {
+    const members: MemberView[] = [];
+    if (this.#local !== undefined) {
+      members.push({
+        id: 'local',
+        label: 'local agent',
+        url: '',
+        agent: localAgent,
+        connected: true,
+        error: null,
+        local: true,
+      });
+    }
+    for (const endpoint of this.listEndpoints()) {
+      members.push({ ...endpoint, local: false });
+    }
+    return members;
   }
 
   async addEndpoint(args: Record<string, unknown>): Promise<EndpointView[]> {

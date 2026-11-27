@@ -52,6 +52,11 @@
         ],
         "description": "Send one message to the meeting room and broadcast it to every other configured node-agent"
       },
+      "list_members": {
+        "type": "object",
+        "properties": {},
+        "description": "List the agents in this meeting room"
+      },
       "settings": {
         "type": "object",
         "properties": {

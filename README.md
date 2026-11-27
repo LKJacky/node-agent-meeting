@@ -7,6 +7,9 @@ Each endpoint in the room is another node-agent bus. The meeting node registers 
 
 ```text
 meeting.send { text: "..." }
+meeting.list_members {}
+meeting.messages {}
+meeting.settings { action: "list" }
 ```
 
 The room records the line and forwards it to every other configured endpoint as an

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { MeetingRoom, normalizeUrl } from '../src/room.ts';
+import { remoteManifest } from '../src/manifest.ts';
 import type { RemoteFactory, RemoteSession } from '../src/remote.ts';
 import type { Endpoint } from '../src/state.ts';
 
@@ -140,6 +141,47 @@ test('persists endpoints and the conversation tail', async () => {
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('lists the local agent and every configured endpoint as members', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'meeting-test-'));
+  try {
+    const remotes = new Map<string, FakeRemote>();
+    const factory: RemoteFactory = (endpoint) => {
+      const remote = new FakeRemote();
+      remotes.set(endpoint.id, remote);
+      return remote;
+    };
+    const room = new MeetingRoom(home, undefined, factory, async () => undefined);
+    await room.addEndpoint({ label: 'A', url: 'ws://127.0.0.1:8001', token: 'a', agent: 'agent-a' });
+    const members = room.listMembers('local-agent');
+    assert.equal(members.length, 2);
+    assert.deepEqual(members[0], {
+      id: 'local',
+      label: 'local agent',
+      url: '',
+      agent: 'local-agent',
+      connected: true,
+      error: null,
+      local: true,
+    });
+    assert.equal(members[1]?.label, 'A');
+    assert.equal(members[1]?.agent, 'agent-a');
+    assert.equal(members[1]?.local, false);
+    assert.equal('token' in (members[1] ?? {}), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('remote manifest exposes the room page and member tools', () => {
+  assert.deepEqual(Object.keys(remoteManifest('0.1.3').caps).sort(), [
+    'list_members',
+    'messages',
+    'send',
+    'settings',
+    'ui',
+  ]);
 });
 
 test('normalizes bus addresses', () => {

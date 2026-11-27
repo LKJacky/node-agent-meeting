@@ -59,6 +59,12 @@ export class MeetingNode extends Node {
     return room.listMessages(args.after, args.limit);
   }
 
+  async #members(): Promise<unknown> {
+    const room = this.#room();
+    await room.ready();
+    return { members: room.listMembers(LOCAL_AGENT) };
+  }
+
   readonly handlers: NodeHandlers = {
     send: async (args: ToolArgs) => {
       const room = this.#room();
@@ -67,6 +73,7 @@ export class MeetingNode extends Node {
     },
     settings: (args: ToolArgs) => this.#settings(args),
     messages: (args: ToolArgs) => this.#messages(args),
+    list_members: () => this.#members(),
     [PANEL]: () => PAGE.replace('__MEETING_NODE__', () => NODE_ID),
   };
 }
