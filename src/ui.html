@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Meeting · node_agent</title>
+    <script>
+      if (self !== top) document.documentElement.classList.add('framed');
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #f4f6fb;
+        --surface: #fff;
+        --soft: #f8f9fc;
+        --text: #171a23;
+        --muted: #596374;
+        --faint: #8a94a6;
+        --line: #e4e8f0;
+        --brand: #635bff;
+        --brand-soft: #eeecff;
+        --ok: #15956f;
+        --bad: #c2413b;
+        --shadow: 0 8px 30px #20294a12, 0 2px 8px #20294a0a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --page: #0d0f15;
+          --surface: #151820;
+          --soft: #1a1e28;
+          --text: #f1f3f8;
+          --muted: #9ca5b7;
+          --faint: #7d8798;
+          --line: #292e3a;
+          --brand: #8b83ff;
+          --brand-soft: #29254d;
+          --ok: #4bd2a7;
+          --bad: #f28b82;
+          --shadow: 0 12px 36px #0004;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: var(--page);
+        color: var(--text);
+        font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .app { width: 100%; height: 100dvh; display: flex; flex-direction: column; padding: 18px; gap: 12px; }
+      header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+      .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+      .live { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+      .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+      .live.on i { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 16%, transparent); }
+      .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+      .config { flex: none; padding: 12px; }
+      .config summary { cursor: pointer; color: var(--muted); font-size: 13px; user-select: none; }
+      .config summary::marker { color: var(--brand); }
+      .add { display: grid; grid-template-columns: 1fr 1.6fr 1.1fr .7fr auto; gap: 8px; margin-top: 12px; }
+      .add input {
+        min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px;
+        background: var(--soft); color: var(--text); font: inherit; font-size: 13px;
+      }
+      .add input:focus { outline: 2px solid color-mix(in srgb, var(--brand) 30%, transparent); border-color: var(--brand); }
+      button {
+        padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface);
+        color: var(--text); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+      }
+      button:hover { border-color: var(--brand); color: var(--brand); }
+      button.primary { border-color: var(--brand); background: var(--brand); color: #fff; }
+      button.primary:hover { filter: brightness(1.06); color: #fff; }
+      button.danger { color: var(--bad); }
+      button.link { padding: 4px 7px; border: 0; background: transparent; color: var(--muted); }
+      button.link:hover { color: var(--brand); }
+      .endpoints { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+      .endpoint { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--soft); }
+      .endpoint .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+      .endpoint .dot.on { background: var(--ok); }
+      .endpoint .meta { min-width: 0; flex: 1; }
+      .endpoint .name { font-weight: 600; font-size: 13px; }
+      .endpoint .url { color: var(--faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .endpoint .state { color: var(--muted); font-size: 11px; white-space: nowrap; }
+      .endpoint .state.bad { color: var(--bad); }
+      .empty { color: var(--faint); font-size: 12px; padding: 8px 2px; }
+      .chat { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+      .messages { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+      .msg { max-width: min(78%, 720px); align-self: flex-start; }
+      .msg.self { align-self: flex-end; }
+      .msg .bubble { padding: 9px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .msg.self .bubble { background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand) 25%, var(--line)); }
+      .msg .who { margin: 0 2px 4px; color: var(--faint); font-size: 11px; }
+      .msg.self .who { text-align: right; }
+      .composer { flex: none; display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+      .composer textarea {
+        flex: 1; min-height: 40px; max-height: 140px; resize: vertical; padding: 9px 11px;
+        border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--text);
+        font: inherit; font-size: 13px;
+      }
+      .composer textarea:focus { outline: 2px solid color-mix(in srgb, var(--brand) 30%, transparent); border-color: var(--brand); }
+      .notice { min-height: 18px; color: var(--muted); font-size: 12px; padding: 0 12px 8px; }
+      .notice.bad { color: var(--bad); }
+      @media (max-width: 760px) {
+        .app { padding: 12px; }
+        .add { grid-template-columns: 1fr 1fr; }
+        .add input[name="url"] { grid-column: 1 / -1; }
+        .add button { grid-column: 1 / -1; }
+        .msg { max-width: 90%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <div>
+          <h1>Meeting</h1>
+          <div class="sub">把多个 node-agent 放进同一个聊天室</div>
+        </div>
+        <div class="live" id="live"><i></i><span id="liveText">connecting</span></div>
+      </header>
+
+      <section class="panel config">
+        <details open>
+          <summary>节点配置 · URL + token</summary>
+          <form class="add" id="addForm">
+            <input name="label" placeholder="名称（可选）" autocomplete="off" />
+            <input name="url" placeholder="ws://127.0.0.1:8788" autocomplete="off" required />
+            <input name="token" type="password" placeholder="private node token" autocomplete="off" required />
+            <input name="agent" placeholder="agent" value="agent" autocomplete="off" />
+            <button class="primary" type="submit">加入</button>
+          </form>
+          <div class="endpoints" id="endpoints"></div>
+          <div class="notice" id="configNotice"></div>
+        </details>
+      </section>
+
+      <section class="panel chat">
+        <div class="messages" id="messages"></div>
+        <form class="composer" id="sendForm">
+          <textarea id="text" name="text" placeholder="以 webui 身份发一条消息……" required></textarea>
+          <button class="primary" type="submit">发送</button>
+        </form>
+        <div class="notice" id="notice"></div>
+      </section>
+    </div>
+
+    <script>
+      const INJECTED = '__MEETING_NODE__';
+      const NODE = INJECTED.startsWith('__') ? location.pathname.split('/')[2] || 'meeting' : INJECTED;
+      const $ = (id) => document.getElementById(id);
+      const endpointsEl = $('endpoints');
+      const messagesEl = $('messages');
+      const configNotice = $('configNotice');
+      const notice = $('notice');
+      const live = $('live');
+      const liveText = $('liveText');
+      let endpoints = [];
+      let messages = [];
+      let latest = 0;
+      let busy = false;
+      let timer = 0;
+
+      async function call(tool, args) {
+        const res = await fetch('/call', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ tool, args }),
+        });
+        return await res.json();
+      }
+
+      function el(tag, cls, text) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function setLive(on, text) {
+        live.classList.toggle('on', on);
+        liveText.textContent = text;
+      }
+
+      function renderEndpoints() {
+        endpointsEl.replaceChildren();
+        if (endpoints.length === 0) {
+          endpointsEl.append(el('div', 'empty', '还没有配置节点。填入 URL 和 token 后加入。'));
+          return;
+        }
+        for (const endpoint of endpoints) {
+          const row = el('div', 'endpoint');
+          row.append(el('span', `dot${endpoint.connected ? ' on' : ''}`));
+          const meta = el('div', 'meta');
+          meta.append(el('div', 'name', endpoint.label));
+          meta.append(el('div', 'url', `${endpoint.url} · ${endpoint.agent}`));
+          row.append(meta);
+          if (endpoint.error) {
+            const state = el('span', 'state bad', '连接失败');
+            state.title = endpoint.error;
+            row.append(state);
+          } else {
+            row.append(el('span', 'state', endpoint.connected ? '已连接' : '连接中'));
+          }
+          const reconnect = el('button', 'link', '重连');
+          reconnect.type = 'button';
+          reconnect.dataset.action = 'reconnect';
+          reconnect.dataset.id = endpoint.id;
+          row.append(reconnect);
+          const remove = el('button', 'link danger', '移除');
+          remove.type = 'button';
+          remove.dataset.action = 'remove';
+          remove.dataset.id = endpoint.id;
+          row.append(remove);
+          endpointsEl.append(row);
+        }
+      }
+
+      function renderMessages() {
+        const nearBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 90;
+        messagesEl.replaceChildren();
+        if (messages.length === 0) {
+          messagesEl.append(el('div', 'empty', '聊天室还是空的。配置节点后，agent 的 meeting.send 会出现在这里。'));
+        } else {
+          for (const message of messages) {
+            const row = el('div', `msg${message.from === 'webui' ? ' self' : ''}`);
+            const who = el('div', 'who', `${message.from} · ${new Date(message.at).toLocaleTimeString('zh-CN', { hour12: false })}`);
+            const bubble = el('div', 'bubble', message.text);
+            row.append(who, bubble);
+            messagesEl.append(row);
+          }
+        }
+        if (nearBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      async function refreshSettings() {
+        const answer = await call(`${NODE}.settings`, { action: 'list' });
+        if (!answer.ok) throw new Error(answer.error || '读取配置失败');
+        endpoints = answer.value.endpoints || [];
+        renderEndpoints();
+        setLive(endpoints.some((one) => one.connected), endpoints.some((one) => one.connected) ? 'room ready' : 'no live node');
+      }
+
+      async function refreshMessages() {
+        const answer = await call(`${NODE}.messages`, { after: latest, limit: 200 });
+        if (!answer.ok) throw new Error(answer.error || '读取消息失败');
+        const page = answer.value;
+        const incoming = page.messages || [];
+        if (incoming.length > 0) {
+          const seen = new Set(messages.map((one) => one.seq));
+          for (const message of incoming) if (!seen.has(message.seq)) messages.push(message);
+          messages.sort((a, b) => a.seq - b.seq);
+        }
+        latest = Math.max(latest, page.latest || 0);
+        renderMessages();
+      }
+
+      async function refresh() {
+        if (busy) return;
+        busy = true;
+        try {
+          await Promise.all([refreshSettings(), refreshMessages()]);
+          notice.textContent = '';
+          notice.classList.remove('bad');
+        } catch (error) {
+          setLive(false, 'offline');
+          notice.textContent = error instanceof Error ? error.message : String(error);
+          notice.classList.add('bad');
+        } finally {
+          busy = false;
+          timer = setTimeout(refresh, 2000);
+        }
+      }
+
+      $('addForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        configNotice.textContent = '正在连接……';
+        configNotice.classList.remove('bad');
+        try {
+          const answer = await call(`${NODE}.settings`, {
+            action: 'add',
+            label: String(data.get('label') || ''),
+            url: String(data.get('url') || ''),
+            token: String(data.get('token') || ''),
+            agent: String(data.get('agent') || 'agent'),
+          });
+          if (!answer.ok) throw new Error(answer.error || '加入失败');
+          endpoints = answer.value.endpoints || [];
+          form.reset();
+          form.elements.agent.value = 'agent';
+          renderEndpoints();
+          configNotice.textContent = '已保存';
+        } catch (error) {
+          configNotice.textContent = error instanceof Error ? error.message : String(error);
+          configNotice.classList.add('bad');
+        }
+      });
+
+      endpointsEl.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+        const action = button.dataset.action;
+        const id = button.dataset.id;
+        try {
+          const answer = await call(`${NODE}.settings`, { action, id });
+          if (!answer.ok) throw new Error(answer.error || '操作失败');
+          endpoints = answer.value.endpoints || [];
+          renderEndpoints();
+          configNotice.textContent = action === 'remove' ? '已移除' : '已重连';
+          configNotice.classList.remove('bad');
+        } catch (error) {
+          configNotice.textContent = error instanceof Error ? error.message : String(error);
+          configNotice.classList.add('bad');
+        }
+      });
+
+      $('sendForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const text = $('text').value.trim();
+        if (!text) return;
+        try {
+          const answer = await call(`${NODE}.send`, { text });
+          if (!answer.ok) throw new Error(answer.error || '发送失败');
+          $('text').value = '';
+          await refreshMessages();
+          const failed = answer.value.failed || [];
+          notice.textContent = failed.length ? `已广播，${failed.length} 个节点失败` : `已送达 ${answer.value.delivered} 个节点`;
+          notice.classList.toggle('bad', failed.length > 0);
+        } catch (error) {
+          notice.textContent = error instanceof Error ? error.message : String(error);
+          notice.classList.add('bad');
+        }
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>

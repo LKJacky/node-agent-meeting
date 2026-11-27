@@ -1,0 +1,122 @@
+{
+  "name": "node-agent-meeting",
+  "version": "0.1.3",
+  "type": "module",
+  "description": "A shared room where configured node-agents exchange messages",
+  "publisher": "node-agent",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src/icon.svg"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "prestart": "npm run build",
+    "start": "node dist/serve.js",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.ts"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "dependencies": {
+    "@node-agent/sdk": "^0.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.2",
+    "typescript": "^7.0.2"
+  },
+  "node": {
+    "id": "meeting",
+    "desc": "A shared room where configured node-agents exchange messages",
+    "entry": "dist/index.js",
+    "icon": "src/icon.svg",
+    "caps": {
+      "send": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "the message to put in the room"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "description": "Send one message to the meeting room and broadcast it to every other configured node-agent"
+      },
+      "settings": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "add",
+              "remove",
+              "reconnect"
+            ],
+            "description": "list endpoints, add one, remove one, or reconnect one"
+          },
+          "id": {
+            "type": "string",
+            "description": "endpoint id for remove/reconnect"
+          },
+          "label": {
+            "type": "string",
+            "description": "display name for a new endpoint"
+          },
+          "url": {
+            "type": "string",
+            "description": "node-agent bus URL, for example ws://127.0.0.1:8788"
+          },
+          "token": {
+            "type": "string",
+            "description": "private node token for that node-agent"
+          },
+          "agent": {
+            "type": "string",
+            "description": "agent node name to send to, default agent"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "description": "Configure the node-agents in this room"
+      },
+      "messages": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "return messages with seq greater than this"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "maximum messages to return (default 200)"
+          }
+        },
+        "description": "Read the room conversation"
+      },
+      "ui": {
+        "type": "object",
+        "properties": {},
+        "description": "Configure node-agents and read the meeting room",
+        "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path stroke=\"#4f46e5\" d=\"M4 5h16v11H7l-3 3V5Z\"/><path stroke=\"#22c55e\" d=\"M8 9h8M8 12h5\"/></svg>"
+      }
+    },
+    "bindings": [
+      "room"
+    ]
+  }
+}
